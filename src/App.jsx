@@ -4,7 +4,7 @@ import {
     AlertTriangle, Info, Moon, Sun, FileDown, Loader2, Filter, 
     CalendarDays, Clock, Menu, ClipboardList, Search, 
     Trash2, Plus, CheckSquare, Square, UploadCloud, LayoutList, FileText, User, Users, DollarSign, 
-    Package, Factory, Layers, ChevronDown, EyeOff, Calculator, LogIn, Lock, Briefcase, Activity, UserCog, Save, Shield, Edit, UserPlus, Check, FileSignature, Coins, FileCheck, Printer, LogOut, MoreHorizontal, Sparkles, BarChart3, MessageSquare, Send, Bot
+    Package, Factory, Layers, ChevronDown, EyeOff, Calculator, LogIn, Lock, Briefcase, Activity, UserCog, Save, Shield, Edit, UserPlus, Check, FileSignature, Coins, FileCheck, Printer, LogOut, MoreHorizontal, Sparkles, BarChart3, MessageSquare, Send, Bot, FileSpreadsheet, ListFilter, Key
 } from 'lucide-react';
 
 // --- API KEY GEMINI ---
@@ -67,7 +67,7 @@ const GlobalStyles = () => (
 );
 
 // --- UTILITY COMPONENT: AUTO-RESIZE TEXTAREA ---
-const AutoResizeTextarea = ({ value, onChange, className }) => {
+const AutoResizeTextarea = ({ value, onChange, className, readOnly }) => {
     const textareaRef = useRef(null);
 
     useEffect(() => {
@@ -84,9 +84,145 @@ const AutoResizeTextarea = ({ value, onChange, className }) => {
             className={className}
             value={value}
             onChange={onChange}
+            readOnly={readOnly}
             rows={1}
             style={{ overflow: 'hidden' }}
         />
+    );
+};
+
+// --- EXPORT MODAL COMPONENT ---
+const ExportModal = ({ isOpen, onClose, columns, onExportPDF, onExportExcel }) => {
+    const [selectedCols, setSelectedCols] = useState(columns.map(c => c.key));
+
+    // Update selectedCols whenever columns prop changes
+    useEffect(() => {
+        if (isOpen) {
+            setSelectedCols(columns.map(c => c.key));
+        }
+    }, [isOpen, columns]);
+
+    if (!isOpen) return null;
+
+    const toggleCol = (key) => {
+        if (selectedCols.includes(key)) {
+            setSelectedCols(selectedCols.filter(k => k !== key));
+        } else {
+            setSelectedCols([...selectedCols, key]);
+        }
+    };
+
+    const toggleAll = () => {
+        if (selectedCols.length === columns.length) setSelectedCols([]);
+        else setSelectedCols(columns.map(c => c.key));
+    };
+
+    return (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+            <Card className="max-w-md w-full p-6 shadow-2xl border-t-4 border-t-indigo-500 flex flex-col max-h-[85vh]">
+                <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-100 dark:border-slate-700">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2"><FileDown className="w-5 h-5 text-indigo-500"/> Eksport Data</h3>
+                    <button onClick={onClose}><X className="w-5 h-5 text-slate-400 hover:text-slate-600"/></button>
+                </div>
+                
+                <p className="text-sm text-slate-500 mb-3">Pilih kolom yang ingin disertakan dalam file:</p>
+                
+                <div className="flex-1 overflow-y-auto custom-scrollbar p-2 border rounded-lg bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 mb-4">
+                    <div className="flex items-center p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded cursor-pointer border-b border-slate-200 dark:border-slate-700 mb-2" onClick={toggleAll}>
+                         <div className={`w-4 h-4 border rounded mr-3 flex items-center justify-center ${selectedCols.length === columns.length ? 'bg-indigo-600 border-indigo-600' : 'border-slate-400'}`}>
+                             {selectedCols.length === columns.length && <Check className="w-3 h-3 text-white"/>}
+                         </div>
+                         <span className="text-sm font-bold text-slate-700 dark:text-slate-300">Pilih Semua</span>
+                    </div>
+                    {columns.map(col => (
+                        <div key={col.key} className="flex items-center p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded cursor-pointer" onClick={() => toggleCol(col.key)}>
+                            <div className={`w-4 h-4 border rounded mr-3 flex items-center justify-center ${selectedCols.includes(col.key) ? 'bg-indigo-600 border-indigo-600' : 'border-slate-400'}`}>
+                                {selectedCols.includes(col.key) && <Check className="w-3 h-3 text-white"/>}
+                            </div>
+                            <span className="text-sm text-slate-600 dark:text-slate-400">{col.label}</span>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="flex gap-3">
+                    <Button onClick={() => onExportPDF(selectedCols)} className="flex-1 bg-rose-600 hover:bg-rose-700" icon={FileText}>PDF</Button>
+                    <Button onClick={() => onExportExcel(selectedCols)} className="flex-1 bg-emerald-600 hover:bg-emerald-700" icon={FileSpreadsheet}>Excel</Button>
+                </div>
+            </Card>
+        </div>
+    );
+};
+
+// --- CHANGE PASSWORD MODAL COMPONENT ---
+const ChangePasswordModal = ({ isOpen, onClose, onSave, currentUser }) => {
+    const [oldPass, setOldPass] = useState("");
+    const [newPass, setNewPass] = useState("");
+    const [confirmPass, setConfirmPass] = useState("");
+    const [error, setError] = useState("");
+
+    if (!isOpen) return null;
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        setError("");
+
+        if (!oldPass || !newPass || !confirmPass) {
+            setError("Semua kolom harus diisi.");
+            return;
+        }
+
+        if (oldPass !== currentUser.password) {
+            setError("Password lama salah.");
+            return;
+        }
+
+        if (newPass !== confirmPass) {
+            setError("Konfirmasi password tidak cocok.");
+            return;
+        }
+
+        if (newPass.length < 3) {
+             setError("Password minimal 3 karakter.");
+             return;
+        }
+
+        onSave(newPass);
+        setOldPass("");
+        setNewPass("");
+        setConfirmPass("");
+        onClose();
+    };
+
+    return (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+            <Card className="max-w-sm w-full p-6 shadow-2xl border-t-4 border-t-indigo-500">
+                <div className="flex justify-between items-center mb-6">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2"><Key className="w-5 h-5 text-indigo-500"/> Ubah Password</h3>
+                    <button onClick={onClose}><X className="w-5 h-5 text-slate-400 hover:text-slate-600"/></button>
+                </div>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Password Lama</label>
+                        <Input type="password" value={oldPass} onChange={e => setOldPass(e.target.value)} placeholder="••••••" />
+                    </div>
+                    <div className="space-y-1.5">
+                         <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Password Baru</label>
+                        <Input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} placeholder="••••••" />
+                    </div>
+                    <div className="space-y-1.5">
+                         <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Konfirmasi Baru</label>
+                        <Input type="password" value={confirmPass} onChange={e => setConfirmPass(e.target.value)} placeholder="••••••" />
+                    </div>
+                    
+                    {error && <div className="text-xs text-rose-500 bg-rose-50 dark:bg-rose-900/20 p-2 rounded border border-rose-100 dark:border-rose-800">{error}</div>}
+                    
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button variant="ghost" onClick={onClose} type="button">Batal</Button>
+                        <Button variant="primary" type="submit">Simpan Password</Button>
+                    </div>
+                </form>
+            </Card>
+        </div>
     );
 };
 
@@ -318,10 +454,17 @@ const LoginModal = ({ onLogin, users }) => {
 const UserManagement = ({ isDarkMode, users, onUpdateUsers }) => {
     const [isEditing, setIsEditing] = useState(false); const [editUser, setEditUser] = useState(null);
     const handleSave = (e) => { e.preventDefault(); let updatedUsers = editUser.id ? users.map(u => u.id === editUser.id ? editUser : u) : [...users, { ...editUser, id: Date.now(), role: 'user' }]; onUpdateUsers(updatedUsers); setIsEditing(false); setEditUser(null); };
+    
+    const handleDelete = (id) => {
+        if (window.confirm("Apakah Anda yakin ingin menghapus user ini?")) {
+            onUpdateUsers(users.filter(u => u.id !== id));
+        }
+    };
+
     const togglePermission = (key) => { const currentPerms = editUser.permissions || []; setEditUser({ ...editUser, permissions: currentPerms.includes(key) ? currentPerms.filter(p => p !== key) : [...currentPerms, key] }); };
     if (isEditing) {
         return (
-            <div className="flex-1 p-6 overflow-auto animate-fade-in">
+            <div className="h-full p-6 overflow-y-auto animate-fade-in">
                 <div className="max-w-3xl mx-auto"><div className="flex justify-between items-center mb-6"><h2 className="text-2xl font-bold text-slate-800 dark:text-white">{editUser.id ? 'Edit User' : 'Tambah User'}</h2><Button variant="ghost" onClick={() => setIsEditing(false)} icon={X} className="hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full p-2" size="sm" /></div>
                     <Card className="p-8 space-y-8"><div className="grid grid-cols-1 md:grid-cols-2 gap-6"><div className="space-y-2"><label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Username</label><Input value={editUser.username} onChange={e => setEditUser({...editUser, username: e.target.value})} /></div><div className="space-y-2"><label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Password</label><Input value={editUser.password} onChange={e => setEditUser({...editUser, password: e.target.value})} /></div><div className="col-span-full space-y-2"><label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Nama Lengkap</label><Input value={editUser.name} onChange={e => setEditUser({...editUser, name: e.target.value})} /></div></div><div><h3 className="text-sm font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-4 border-b pb-2 dark:border-slate-700 flex items-center gap-2"><Shield className="w-4 h-4"/> Hak Akses</h3><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{Object.entries(PERMISSIONS).map(([key, label]) => (<div key={key} onClick={() => togglePermission(key)} className={`flex items-center p-3 rounded-xl border cursor-pointer transition-all duration-200 ${editUser.permissions?.includes(key) ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20 dark:border-indigo-500/50 shadow-sm' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50'}`}><div className={`w-5 h-5 rounded-md flex items-center justify-center mr-3 transition-colors ${editUser.permissions?.includes(key) ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-600 text-transparent'}`}><Check className="w-3.5 h-3.5" strokeWidth={3} /></div><span className={`text-xs font-semibold ${editUser.permissions?.includes(key) ? 'text-indigo-900 dark:text-indigo-200' : 'text-slate-600 dark:text-slate-400'}`}>{label}</span></div>))}</div></div><div className="flex justify-end gap-3 pt-6 border-t dark:border-slate-700"><Button variant="secondary" onClick={() => setIsEditing(false)}>Batal</Button><Button onClick={handleSave} icon={Save}>Simpan Data</Button></div></Card>
                 </div>
@@ -329,9 +472,34 @@ const UserManagement = ({ isDarkMode, users, onUpdateUsers }) => {
         );
     }
     return (
-        <div className="flex-1 p-6 overflow-auto space-y-6 animate-fade-in">
+        <div className="h-full p-6 overflow-y-auto space-y-6 animate-fade-in">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"><div><h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3"><Users className="text-indigo-600 w-7 h-7" /> Manajemen User</h2><p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Kelola akun dan izin akses aplikasi.</p></div><Button onClick={() => { setEditUser({ username: '', password: '', name: '', permissions: [] }); setIsEditing(true); }} icon={UserPlus}>Tambah User</Button></div>
-            <Card className="overflow-hidden border-0 shadow-md"><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50/80 dark:bg-slate-800/80 backdrop-blur border-b border-slate-200 dark:border-slate-700"><tr><th className="p-5 font-semibold text-slate-600 dark:text-slate-300 uppercase text-xs tracking-wider">User</th><th className="p-5 font-semibold text-slate-600 dark:text-slate-300 uppercase text-xs tracking-wider">Kredensial</th><th className="p-5 font-semibold text-slate-600 dark:text-slate-300 uppercase text-xs tracking-wider">Role & Akses</th><th className="p-5 text-right font-semibold text-slate-600 dark:text-slate-300 uppercase text-xs tracking-wider">Aksi</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">{users.map(user => (<tr key={user.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors group"><td className="p-5"><div className="flex items-center gap-4"><div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 text-white flex items-center justify-center text-sm font-bold shadow-md shadow-indigo-500/20">{user.username.slice(0,2).toUpperCase()}</div><div><p className="font-semibold text-slate-900 dark:text-white">{user.name}</p><p className="text-xs text-slate-400 font-mono mt-0.5">ID: {user.id}</p></div></div></td><td className="p-5"><div className="flex flex-col gap-1"><div className="flex items-center gap-2"><User className="w-3 h-3 text-slate-400"/><span className="text-slate-700 dark:text-slate-300 font-medium text-xs">{user.username}</span></div><div className="flex items-center gap-2"><Lock className="w-3 h-3 text-slate-400"/><span className="text-slate-500 text-xs font-mono">••••••</span></div></div></td><td className="p-5">{user.role === 'admin' ? <Badge color="purple">SUPER ADMIN</Badge> : (<div className="flex flex-wrap gap-1.5 max-w-xs">{user.permissions?.slice(0, 3).map(p => <Badge key={p} color="slate">{p.split(':')[0]}</Badge>)}{user.permissions?.length > 3 && <Badge color="slate">+{user.permissions.length - 3}</Badge>}</div>)}</td><td className="p-5 text-right">{user.role !== 'admin' && (<div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity"><Button variant="secondary" className="w-8 h-8 p-0 rounded-lg" onClick={() => { setEditUser(user); setIsEditing(true); }}><Edit className="w-4 h-4 text-indigo-600" /></Button><Button variant="secondary" className="w-8 h-8 p-0 rounded-lg hover:bg-rose-50 hover:border-rose-200" onClick={() => onUpdateUsers(users.filter(u => u.id !== user.id))}><Trash2 className="w-4 h-4 text-rose-600" /></Button></div>)}</td></tr>))}</tbody></table></div></Card>
+            <Card className="overflow-hidden border-0 shadow-md"><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50/80 dark:bg-slate-800/80 backdrop-blur border-b border-slate-200 dark:border-slate-700"><tr><th className="p-5 font-semibold text-slate-600 dark:text-slate-300 uppercase text-xs tracking-wider">User</th><th className="p-5 font-semibold text-slate-600 dark:text-slate-300 uppercase text-xs tracking-wider">Kredensial</th><th className="p-5 font-semibold text-slate-600 dark:text-slate-300 uppercase text-xs tracking-wider">Role & Akses</th><th className="p-5 text-right font-semibold text-slate-600 dark:text-slate-300 uppercase text-xs tracking-wider">Aksi</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">{users.map(user => (<tr key={user.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors group"><td className="p-5"><div className="flex items-center gap-4"><div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 text-white flex items-center justify-center text-sm font-bold shadow-md shadow-indigo-500/20">{user.username.slice(0,2).toUpperCase()}</div><div><p className="font-semibold text-slate-900 dark:text-white">{user.name}</p><p className="text-xs text-slate-400 font-mono mt-0.5">ID: {user.id}</p></div></div></td><td className="p-5"><div className="flex flex-col gap-1"><div className="flex items-center gap-2"><User className="w-3 h-3 text-slate-400"/><span className="text-slate-700 dark:text-slate-300 font-medium text-xs">{user.username}</span></div><div className="flex items-center gap-2"><Lock className="w-3 h-3 text-slate-400"/><span className="text-slate-500 text-xs font-mono">••••••</span></div></div></td><td className="p-5">{user.role === 'admin' ? <Badge color="purple">SUPER ADMIN</Badge> : (<div className="flex flex-wrap gap-1.5 max-w-xs">{user.permissions?.slice(0, 3).map(p => <Badge key={p} color="slate">{p.split(':')[0]}</Badge>)}{user.permissions?.length > 3 && <Badge color="slate">+{user.permissions.length - 3}</Badge>}</div>)}</td>
+                <td className="p-5 text-right">
+                    {user.role !== 'admin' && (
+                        <div className="flex justify-end gap-2">
+                            <Button 
+                                variant="secondary" 
+                                size="sm"
+                                icon={Edit} 
+                                className="text-indigo-600 border-indigo-200 hover:bg-indigo-50 dark:border-indigo-900 dark:hover:bg-indigo-900/50" 
+                                onClick={() => { setEditUser(user); setIsEditing(true); }}
+                            >
+                                Edit
+                            </Button>
+                            <Button 
+                                variant="secondary" 
+                                size="sm"
+                                icon={Trash2} 
+                                className="text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-900/50" 
+                                onClick={() => handleDelete(user.id)}
+                            >
+                                Hapus
+                            </Button>
+                        </div>
+                    )}
+                </td>
+            </tr>))}</tbody></table></div></Card>
         </div>
     );
 };
@@ -388,7 +556,62 @@ const usePDFExport = (chartRef, viewStartDate, setViewStartDate, daysToRender, s
     return { isExporting, handleExport };
 };
 
-// === STOCK VIEW COMPONENT ===
+// --- EXPORT HOOKS ---
+const useExcelExport = () => {
+    useEffect(() => {
+        if (!window.XLSX) {
+            const script = document.createElement('script');
+            script.src = "https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js";
+            document.head.appendChild(script);
+        }
+    }, []);
+
+    const exportToExcel = (data, columns, filename) => {
+        if (!window.XLSX) { alert("Library Excel sedang dimuat..."); return; }
+        const wsData = data.map(row => {
+            const newRow = {};
+            columns.forEach(col => newRow[col.label] = row[col.key]);
+            return newRow;
+        });
+        const ws = window.XLSX.utils.json_to_sheet(wsData);
+        const wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, ws, "Data");
+        window.XLSX.writeFile(wb, `${filename}.xlsx`);
+    };
+    return { exportToExcel };
+};
+
+const useTablePDFExport = () => {
+    useEffect(() => {
+         if (!window.jspdf) { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"; document.head.appendChild(s); }
+         if (!window.jspdfAutoTable) { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"; document.head.appendChild(s); }
+    }, []);
+
+    const exportToPDF = (data, columns, filename) => {
+        if (!window.jspdf || !window.jspdf.jsPDF) { alert("Library PDF sedang dimuat..."); return; }
+        const doc = new window.jspdf.jsPDF('l', 'mm', 'a4'); // Landscape
+        const tableCols = columns.map(c => ({ header: c.label, dataKey: c.key }));
+        const tableRows = data.map(row => {
+             const r = {};
+             columns.forEach(c => r[c.key] = row[c.key]);
+             return r;
+        });
+
+        doc.setFontSize(14);
+        doc.text(filename, 14, 15);
+        doc.autoTable({
+            columns: tableCols,
+            body: tableRows,
+            startY: 20,
+            styles: { fontSize: 8, cellPadding: 2 },
+            headStyles: { fillColor: [79, 70, 229] }, // Indigo-600
+        });
+        doc.save(`${filename}.pdf`);
+    };
+    return { exportToPDF };
+};
+
+// --- STOCK VIEW COMPONENT ---
 const StockView = ({ activeMenu, isDarkMode }) => {
     const [data, setData] = useState([]);
     const [headers, setHeaders] = useState([]);
@@ -562,11 +785,29 @@ const LoomGantt = ({ isDarkMode, isMobile }) => {
                         {todaySummary.data.length > 0 ? (
                             <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm">
                                 <table className="w-full text-xs text-left">
-                                    <thead className="bg-slate-50 dark:bg-slate-800 font-bold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700"><tr><th className="p-3 border-r">Speck Roll</th><th className="p-3 w-20 text-center border-r">Total</th>{todaySummary.machineColumns.map(col => <th key={col} className="p-3 text-center border-r">{col}</th>)}</tr></thead>
-                                    <tbody>{todaySummary.data.map((row, i) => (<tr key={i} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50"><td className="p-3 font-medium border-r border-slate-100 dark:border-slate-800">{row.name}</td><td className="p-3 text-center font-bold bg-slate-50 dark:bg-slate-800/30 border-r">{row.total}</td>{todaySummary.machineColumns.map(col => (<td key={col} className={`p-3 text-center border-r ${row.machines[col] ? 'bg-indigo-50/50 dark:bg-indigo-900/20 font-bold text-indigo-700 dark:text-indigo-300' : 'text-slate-300'}`}>{row.machines[col] || '-'}</td>))}</tr>))}</tbody>
+                                    <thead className="bg-slate-100 dark:bg-slate-800 font-bold">
+                                        <tr>
+                                            <th className="p-2 border-r border-slate-200 dark:border-slate-700">Speck Roll</th>
+                                            <th className="p-2 w-16 text-center border-r border-slate-200 dark:border-slate-700">Total</th>
+                                            {todaySummary.machineColumns.map(col => <th key={col} className="p-2 text-center border-r border-slate-200 dark:border-slate-700">{col}</th>)}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {todaySummary.data.map((row, i) => (
+                                            <tr key={i} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                                                <td className="p-2 font-medium border-r border-slate-100 dark:border-slate-800">{row.name}</td>
+                                                <td className="p-2 text-center font-bold bg-slate-50 dark:bg-slate-800/30 border-r border-slate-100 dark:border-slate-800">{row.total}</td>
+                                                {todaySummary.machineColumns.map(col => (
+                                                    <td key={col} className={`p-2 text-center border-r border-slate-100 dark:border-slate-800 ${row.machines[col] ? 'bg-indigo-50/50 dark:bg-indigo-900/20 font-bold text-indigo-700 dark:text-indigo-300' : 'text-slate-300'}`}>
+                                                        {row.machines[col] || '-'}
+                                                    </td>
+                                                ))}
+                                            </tr>
+                                        ))}
+                                    </tbody>
                                 </table>
                             </div>
-                        ) : <p className="text-xs italic text-slate-500">Tidak ada data.</p>}
+                        ) : <p className="text-xs italic opacity-60">Tidak ada produksi aktif pada tanggal view saat ini.</p>}
                     </div>
                 </div>
             )}
@@ -679,8 +920,8 @@ const ExtruderGantt = ({ isDarkMode, isMobile }) => {
     );
 }
 
-// === SO OUTSTANDING COMPONENT (INTERACTIVE) ===
-const SoOutstanding = ({ isDarkMode, title }) => {
+// === SO OUTSTANDING COMPONENT (INTERACTIVE & READ-ONLY) ===
+const SoOutstanding = ({ isDarkMode, title, mode = "full" }) => {
     const [soData, setSoData] = useState([]);
     const [sheetConfig, setSheetConfig] = useState({ url: 'https://docs.google.com/spreadsheets/d/1fMkD2pPUV1rU_AXFOctdkY6ejEMMyK0VQgP_NPw1fVI/edit?usp=sharing', sheetName: 'SO OUTSTANDING' });
     const [scriptUrl, setScriptUrl] = useState("");
@@ -690,22 +931,45 @@ const SoOutstanding = ({ isDarkMode, title }) => {
     const [showUrlInput, setShowUrlInput] = useState(false);
     const [confirmModal, setConfirmModal] = useState({ open: false, title: "", message: "", onConfirm: null, isAlertOnly: false });
     const [pasteModalOpen, setPasteModalOpen] = useState(false);
+    const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+    
+    // Filter states for Marketing Mode
+    const [selectedSales, setSelectedSales] = useState("All");
+    const [selectedCustomer, setSelectedCustomer] = useState("All");
 
-    // Definisi Kolom dengan Min-Width yang Proporsional
-    const columns = [
-        { key: 'noSO', label: 'No SO', width: 'min-w-[100px]' },
+    const { exportToPDF } = useTablePDFExport();
+    const { exportToExcel } = useExcelExport();
+
+    const isReadOnly = mode === "read-only";
+
+    // Definisi Kolom Lengkap
+    const allColumns = [
+        { key: 'noSO', label: 'No SO', width: 'min-w-[120px]' },
         { key: 'tglPesan', label: 'Tgl Pesan', width: 'min-w-[100px]' },
         { key: 'tglButuh', label: 'Deadline', width: 'min-w-[100px]' },
         { key: 'customer', label: 'Customer', width: 'min-w-[200px]', type: 'textarea' },
         { key: 'sales', label: 'Sales', width: 'min-w-[100px]' },
         { key: 'kode', label: 'Kode', width: 'min-w-[100px]' },
-        { key: 'barang', label: 'Barang', width: 'min-w-[250px]', type: 'textarea' },
+        { key: 'barang', label: 'Barang', width: 'min-w-[300px]', type: 'textarea' },
         { key: 'specs', label: 'Specs', width: 'min-w-[200px]', type: 'textarea' },
-        { key: 'qty', label: 'Qty', width: 'min-w-[80px]', align: 'text-right' },
-        { key: 'real', label: 'Real', width: 'min-w-[80px]', align: 'text-right' },
-        { key: 'sisa', label: 'Sisa', width: 'min-w-[80px]', align: 'text-right' },
-        { key: 'stock', label: 'Stock', width: 'min-w-[80px]', align: 'text-right' },
+        { key: 'qty', label: 'Qty', width: 'min-w-[100px]', align: 'text-right' },
+        { key: 'real', label: 'Real', width: 'min-w-[100px]', align: 'text-right' },
+        { key: 'sisa', label: 'Sisa', width: 'min-w-[100px]', align: 'text-right' },
+        { key: 'stock', label: 'Stock', width: 'min-w-[100px]', align: 'text-right' },
     ];
+
+    const marketingColumns = [
+        { key: 'customer', label: 'Customer', width: 'min-w-[200px]', type: 'textarea' },
+        { key: 'tglPesan', label: 'Tgl Pesan', width: 'min-w-[100px]' },
+        { key: 'barang', label: 'Nama Barang', width: 'min-w-[300px]', type: 'textarea' },
+        { key: 'specs', label: 'Specs', width: 'min-w-[200px]', type: 'textarea' },
+        { key: 'qty', label: 'Qty', width: 'min-w-[100px]', align: 'text-right' },
+        { key: 'real', label: 'Real', width: 'min-w-[100px]', align: 'text-right' },
+        { key: 'sisa', label: 'Sisa', width: 'min-w-[100px]', align: 'text-right' },
+        { key: 'sales', label: 'Sales', width: 'min-w-[100px]' },
+    ];
+
+    const columns = isReadOnly ? marketingColumns : allColumns;
 
     const fetchSOData = useCallback(async () => {
         if(!sheetConfig.url) return; setLoading(true);
@@ -720,14 +984,23 @@ const SoOutstanding = ({ isDarkMode, title }) => {
     }, [sheetConfig]);
     useEffect(() => { fetchSOData(); }, [fetchSOData]);
 
+    // Derive unique lists for filters
+    const uniqueSales = useMemo(() => ["All", ...new Set(soData.map(d => d.sales).filter(Boolean).sort())], [soData]);
+    const uniqueCustomers = useMemo(() => ["All", ...new Set(soData.map(d => d.customer).filter(Boolean).sort())], [soData]);
+
+    const filteredData = soData.filter(d => {
+        const searchMatch = JSON.stringify(d).toLowerCase().includes(searchTerm.toLowerCase());
+        const salesMatch = selectedSales === "All" || d.sales === selectedSales;
+        const customerMatch = selectedCustomer === "All" || d.customer === selectedCustomer;
+        return searchMatch && salesMatch && customerMatch;
+    });
+
     const handlePasteData = (text) => {
         const rawRows = parsePasteData(text);
         const newRows = rawRows.map((cols, i) => {
             if(cols.length < 1) return null;
             const cleanNum = (val) => { if(!val) return ""; const n = parseFloat(val.replace(/[^\d.-]/g, '')); return isNaN(n) ? val : n.toLocaleString('en-US'); };
-            return { 
-                id: Date.now() + i + Math.random(), noSO: cols[0]||"", tglPesan: cols[1]||"", tglButuh: cols[2]||"", customer: cols[3]||"", sales: cols[4]||"", kode: cols[5]||"", barang: cols[6]||"", specs: cols[7]||"", qty: cleanNum(cols[8]), real: cleanNum(cols[9]), sisa: cleanNum(cols[10]), stock: cleanNum(cols[11]), harga: "", checked: false 
-            };
+            return { id: Date.now() + i + Math.random(), noSO: cols[0]||"", tglPesan: cols[1]||"", tglButuh: cols[2]||"", customer: cols[3]||"", sales: cols[4]||"", kode: cols[5]||"", barang: cols[6]||"", specs: cols[7]||"", qty: cleanNum(cols[8]), real: cleanNum(cols[9]), sisa: cleanNum(cols[10]), stock: cleanNum(cols[11]), harga: "", checked: false };
         }).filter(r => r !== null && r.noSO);
         setSoData(prev => [...prev, ...newRows]); setPasteModalOpen(false);
     };
@@ -743,30 +1016,74 @@ const SoOutstanding = ({ isDarkMode, title }) => {
         try { await fetch(scriptUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sheetName: "SO OUTSTANDING", data: rowsPayload }) }); alert("Update dikirim!"); } catch (error) { alert("Gagal kirim: " + error.message); } finally { setIsSyncing(false); }
     };
 
-    const updateCell = (id, field, val) => setSoData(prev => prev.map(r => r.id === id ? { ...r, [field]: val } : r));
+    const updateCell = (id, field, val) => {
+        if (isReadOnly) return;
+        setSoData(prev => prev.map(r => r.id === id ? { ...r, [field]: val } : r));
+    };
+    
     const toggleCheck = (id) => setSoData(prev => prev.map(r => r.id === id ? { ...r, checked: !r.checked } : r));
     const deleteSelected = () => setSoData(prev => prev.filter(r => !r.checked));
+
+    const onExportPDF = (selectedCols) => {
+        const exportCols = columns.filter(c => selectedCols.includes(c.key));
+        exportToPDF(filteredData, exportCols, title || "SO Outstanding");
+        setIsExportModalOpen(false);
+    };
+
+    const onExportExcel = (selectedCols) => {
+        const exportCols = columns.filter(c => selectedCols.includes(c.key));
+        exportToExcel(filteredData, exportCols, title || "SO Outstanding");
+        setIsExportModalOpen(false);
+    };
 
     return (
         <div className="flex-1 flex flex-col p-6 h-full overflow-hidden bg-slate-50 dark:bg-slate-900 animate-fade-in">
             <ConfirmationModal isOpen={confirmModal.open} title={confirmModal.title} message={confirmModal.message} onConfirm={confirmModal.onConfirm} onCancel={confirmModal.onCancel} isAlertOnly={confirmModal.isAlertOnly} />
             <PasteModal isOpen={pasteModalOpen} onClose={()=>setPasteModalOpen(false)} onProcess={handlePasteData} />
+            <ExportModal isOpen={isExportModalOpen} onClose={()=>setIsExportModalOpen(false)} columns={columns} onExportPDF={onExportPDF} onExportExcel={onExportExcel} />
             
-            <div className="flex flex-col gap-6 mb-6">
+            <div className="flex flex-col gap-4 mb-4">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div><h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3"><Activity className="text-indigo-600 w-7 h-7"/> {title || "SO Outstanding"}</h2><p className="text-slate-500 text-sm mt-1 ml-10">Kelola data sales order outstanding secara realtime.</p></div>
                     <div className="flex flex-wrap gap-2">
                         <Button variant="secondary" size="sm" onClick={() => setShowUrlInput(!showUrlInput)} icon={Settings} />
-                        <Button variant="success" size="sm" onClick={() => setSoData([...soData, { id: Date.now(), noSO: "", checked: false }])} icon={Plus}>Baris</Button>
-                        <Button variant="secondary" size="sm" onClick={() => setPasteModalOpen(true)} icon={ClipboardList}>Tempel</Button>
-                        <Button variant="danger" size="sm" onClick={deleteSelected} icon={Trash2}>Hapus</Button>
-                        <Button variant="danger" size="sm" onClick={() => setSoData([])} icon={Trash2}>Hapus Semua</Button>
-                        <Button onClick={fetchSOData} size="sm" icon={loading ? Loader2 : RefreshCw} className={loading ? "animate-spin" : ""}>Ambil</Button>
-                        <Button variant="primary" size="sm" onClick={handleSyncToSheet} disabled={isSyncing} icon={isSyncing ? Loader2 : UploadCloud}>Update</Button>
+                        <Button onClick={fetchSOData} size="sm" icon={loading ? Loader2 : RefreshCw} className={loading ? "animate-spin" : ""}>Ambil Data</Button>
+                        
+                        {!isReadOnly && (
+                            <>
+                                <Button variant="success" size="sm" onClick={() => setSoData([...soData, { id: Date.now(), noSO: "", checked: false }])} icon={Plus}>Baris</Button>
+                                <Button variant="secondary" size="sm" onClick={() => setPasteModalOpen(true)} icon={ClipboardList}>Tempel</Button>
+                                <Button variant="danger" size="sm" onClick={deleteSelected} icon={Trash2}>Hapus</Button>
+                                <Button variant="primary" size="sm" onClick={handleSyncToSheet} disabled={isSyncing} icon={isSyncing ? Loader2 : UploadCloud}>Update Sheet</Button>
+                            </>
+                        )}
+                        <Button variant="secondary" size="sm" onClick={() => setIsExportModalOpen(true)} icon={FileDown}>Eksport</Button>
                     </div>
                 </div>
+                
                 {showUrlInput && <div className="flex gap-2 bg-amber-50 p-3 rounded-xl border border-amber-100 items-center animate-slide-in"><span className="font-bold text-xs text-amber-800 uppercase tracking-wider min-w-fit">GAS URL:</span><Input value={scriptUrl} onChange={e=>setScriptUrl(e.target.value)} placeholder="https://script.google.com/..." className="text-xs py-1.5" /><Button variant="ghost" size="sm" onClick={()=>setShowUrlInput(false)} icon={X}/></div>}
-                <Input placeholder="Filter data di layar..." value={searchTerm} onChange={e=>setSearchTerm(e.target.value)} />
+                
+                <div className="flex flex-col md:flex-row gap-3">
+                    <div className="relative flex-1">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        <Input placeholder="Cari No SO, Barang, dll..." className="pl-10" value={searchTerm} onChange={e=>setSearchTerm(e.target.value)} />
+                    </div>
+                    {/* Special Filters for Marketing Mode */}
+                    {isReadOnly && (
+                        <>
+                            <div className="w-full md:w-48">
+                                <select className="w-full px-3 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700 dark:text-slate-200" value={selectedSales} onChange={e => setSelectedSales(e.target.value)}>
+                                    {uniqueSales.map(s => <option key={s} value={s}>{s === "All" ? "Semua Sales" : s}</option>)}
+                                </select>
+                            </div>
+                            <div className="w-full md:w-48">
+                                <select className="w-full px-3 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700 dark:text-slate-200" value={selectedCustomer} onChange={e => setSelectedCustomer(e.target.value)}>
+                                    {uniqueCustomers.map(c => <option key={c} value={c}>{c === "All" ? "Semua Customer" : c}</option>)}
+                                </select>
+                            </div>
+                        </>
+                    )}
+                </div>
             </div>
 
             <Card className="flex-1 overflow-hidden flex flex-col border-0 shadow-lg">
@@ -774,7 +1091,7 @@ const SoOutstanding = ({ isDarkMode, title }) => {
                     <table className="w-full text-left text-xs border-collapse">
                         <thead className="bg-slate-50/80 dark:bg-slate-800/80 sticky top-0 z-10 shadow-sm backdrop-blur">
                             <tr>
-                                <th className="p-3 border-b dark:border-slate-700 w-12 text-center"><input type="checkbox" className="rounded text-indigo-600 focus:ring-indigo-500" onChange={e=>setSoData(soData.map(r=>({...r, checked: e.target.checked})))}/></th>
+                                {!isReadOnly && <th className="p-3 border-b dark:border-slate-700 w-12 text-center"><input type="checkbox" className="rounded text-indigo-600 focus:ring-indigo-500" onChange={e=>setSoData(soData.map(r=>({...r, checked: e.target.checked})))}/></th>}
                                 {columns.map(col => (
                                     <th key={col.key} className={`p-3 border-b dark:border-slate-700 font-bold text-slate-500 uppercase tracking-wider ${col.width} ${col.align || 'text-left'}`}>
                                         {col.label}
@@ -783,22 +1100,24 @@ const SoOutstanding = ({ isDarkMode, title }) => {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
-                            {soData.filter(d => JSON.stringify(d).toLowerCase().includes(searchTerm.toLowerCase())).map((row) => (
+                            {filteredData.map((row) => (
                                 <tr key={row.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-700/30 transition-colors group">
-                                    <td className="p-2 border-r dark:border-slate-800 text-center align-top pt-3"><input type="checkbox" checked={row.checked} onChange={()=>toggleCheck(row.id)} className="rounded text-indigo-600 focus:ring-indigo-500"/></td>
+                                    {!isReadOnly && <td className="p-2 border-r dark:border-slate-800 text-center align-top pt-3"><input type="checkbox" checked={row.checked} onChange={()=>toggleCheck(row.id)} className="rounded text-indigo-600 focus:ring-indigo-500"/></td>}
                                     {columns.map(col => (
                                         <td key={col.key} className={`p-1 border-r dark:border-slate-800 align-top ${col.width}`}>
                                             {col.type === 'textarea' ? (
                                                 <AutoResizeTextarea 
-                                                    className="w-full px-2 py-1.5 bg-transparent outline-none focus:bg-white dark:focus:bg-slate-700 rounded transition-colors resize-none text-slate-700 dark:text-slate-300 leading-relaxed min-h-[32px]" 
+                                                    className={`w-full px-2 py-1.5 bg-transparent outline-none rounded transition-colors resize-none text-slate-700 dark:text-slate-300 leading-relaxed min-h-[32px] ${!isReadOnly && 'focus:bg-white dark:focus:bg-slate-700'}`} 
                                                     value={row[col.key]} 
                                                     onChange={e=>updateCell(row.id, col.key, e.target.value)}
+                                                    readOnly={isReadOnly}
                                                 />
                                             ) : (
                                                 <input 
-                                                    className={`w-full px-2 py-1.5 bg-transparent outline-none focus:bg-white dark:focus:bg-slate-700 rounded transition-colors ${col.align || 'text-left'} ${col.key === 'sisa' ? 'font-bold text-blue-600' : col.key === 'stock' ? 'font-semibold text-emerald-600' : col.key === 'tglButuh' ? 'font-bold text-rose-600' : 'text-slate-700 dark:text-slate-300'}`} 
+                                                    className={`w-full px-2 py-1.5 bg-transparent outline-none rounded transition-colors ${col.align || 'text-left'} ${col.key === 'sisa' ? 'font-bold text-blue-600' : col.key === 'stock' ? 'font-semibold text-emerald-600' : col.key === 'tglButuh' ? 'font-bold text-rose-600' : 'text-slate-700 dark:text-slate-300'} ${!isReadOnly && 'focus:bg-white dark:focus:bg-slate-700'}`} 
                                                     value={row[col.key]} 
                                                     onChange={e=>updateCell(row.id, col.key, e.target.value)}
+                                                    readOnly={isReadOnly}
                                                 />
                                             )}
                                         </td>
@@ -809,7 +1128,7 @@ const SoOutstanding = ({ isDarkMode, title }) => {
                     </table>
                 </div>
             </Card>
-            <GeminiAssistant contextData={soData} type={title || "SO Outstanding"} headers={columns.map(c => c.label)} />
+            <GeminiAssistant contextData={filteredData} type={title || "SO Outstanding"} headers={columns.map(c => c.label)} />
         </div>
     );
 };
@@ -851,6 +1170,9 @@ const App = () => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [expandedMenus, setExpandedMenus] = useState({ ppic: true, ppicExtruder: false, ppicLoom: false, stock: false, stockMks: false, stockRcm: false, marketing: false, marketingCalc: false, admin: false });
     
+    // Change Password State
+    const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+
     const isMobile = useMobileDetect();
     
     // Auto-hide sidebar logic based on screen size
@@ -866,6 +1188,17 @@ const App = () => {
         setIsSidebarOpen(false); 
     };
     const checkAccess = (key) => currentUser?.role === 'admin' || currentUser?.permissions?.includes(key);
+
+    const handleChangePassword = (newPassword) => {
+        if (!currentUser) return;
+        const updatedUsers = users.map(u => 
+            u.id === currentUser.id ? { ...u, password: newPassword } : u
+        );
+        setUsers(updatedUsers);
+        localStorage.setItem('app_users', JSON.stringify(updatedUsers));
+        setCurrentUser({ ...currentUser, password: newPassword });
+        alert("Password berhasil diubah!");
+    };
 
     if (!isLoggedIn) return <div className={isDarkMode ? 'dark' : ''}><GlobalStyles/><LoginModal onLogin={(u)=>{setCurrentUser(u); setIsLoggedIn(true);}} users={users} /></div>;
 
@@ -993,12 +1326,21 @@ const App = () => {
                 </nav>
                 
                 <div className="p-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800">
-                    <div className="flex items-center gap-3 mb-3"><div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold shadow-md">{currentUser.username.slice(0,2).toUpperCase()}</div><div className="overflow-hidden"><p className="text-sm font-bold text-slate-900 dark:text-white truncate">{currentUser.name}</p><p className="text-xs text-slate-500 truncate capitalize">{currentUser.role}</p></div></div>
+                    <div className="flex items-center gap-3 mb-3">
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold shadow-md">{currentUser.username.slice(0,2).toUpperCase()}</div>
+                        <div className="overflow-hidden flex-1">
+                            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{currentUser.name}</p>
+                            <p className="text-xs text-slate-500 truncate capitalize">{currentUser.role}</p>
+                        </div>
+                        <button onClick={() => setIsChangePasswordOpen(true)} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-indigo-500 transition-colors" title="Ganti Password">
+                            <Key className="w-4 h-4" />
+                        </button>
+                    </div>
                     <div className="grid grid-cols-2 gap-2"><button onClick={toggleTheme} className="flex items-center justify-center gap-2 p-2 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 text-xs font-medium">{isDarkMode ? <Sun className="w-4 h-4"/> : <Moon className="w-4 h-4"/>} {isDarkMode ? 'Light' : 'Dark'}</button><button onClick={()=>setIsLoggedIn(false)} className="flex items-center justify-center gap-2 p-2 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 border border-red-100 dark:border-red-900/30 text-xs font-medium"><LogOut className="w-4 h-4"/> Logout</button></div>
                 </div>
             </aside>
 
-            <main className={`flex-1 flex flex-col overflow-hidden relative shadow-inner transition-all duration-300 ${isSidebarOpen && !isMobile ? 'md:ml-72' : ''}`}>
+            <main className={`flex-1 flex flex-col overflow-hidden relative shadow-inner transition-all duration-300`}>
                 <header className="h-16 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between px-4 lg:px-8 shrink-0">
                     <div className="flex items-center gap-3"><button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"><Menu className="w-6 h-6"/></button><h2 className="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">{activeMenu === 'LOOM' && <Activity className="text-indigo-500"/>}{activeMenu.replace(/_/g, ' ')}</h2></div>
                     <div className="flex items-center gap-4"><div className="hidden md:block text-xs text-slate-500 bg-slate-100 dark:bg-slate-700 px-3 py-1.5 rounded-full">{new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div></div>
@@ -1008,7 +1350,7 @@ const App = () => {
                     {activeMenu === 'LOOM' ? <LoomGantt isDarkMode={isDarkMode} isMobile={isMobile} /> :
                      activeMenu === 'EXTRUDER' ? <ExtruderGantt isDarkMode={isDarkMode} isMobile={isMobile} /> :
                      activeMenu === 'SO_OUTSTANDING' ? <SoOutstanding isDarkMode={isDarkMode} /> :
-                     activeMenu === 'SALES_ORDER' ? <SoOutstanding isDarkMode={isDarkMode} title="Sales Order Management" /> :
+                     activeMenu === 'SALES_ORDER' ? <SoOutstanding isDarkMode={isDarkMode} title="Sales Order Management" mode="read-only" /> :
                      activeMenu === 'CREATE_SO' ? <CreateSO /> :
                      activeMenu === 'CREATE_SP' ? <CreateSP /> :
                      activeMenu === 'SPK_LOOM' ? <SpkLoom /> :
@@ -1017,6 +1359,13 @@ const App = () => {
                      <StockView activeMenu={activeMenu} isDarkMode={isDarkMode} />}
                 </div>
             </main>
+
+            <ChangePasswordModal 
+                isOpen={isChangePasswordOpen} 
+                onClose={() => setIsChangePasswordOpen(false)} 
+                onSave={handleChangePassword} 
+                currentUser={currentUser} 
+            />
         </div>
     );
 };
